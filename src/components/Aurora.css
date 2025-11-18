@@ -1,0 +1,14 @@
+.aurora-container {
+  /* This makes it a fixed background */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+
+  /* This is the key: put it BEHIND all your other content */
+  z-index: -1;
+
+  /* Just in case */
+  overflow: hidden;
+}

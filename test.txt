@@ -1,0 +1,301 @@
+import React, { useState } from 'react';
+import { Container, Typography, Box, CircularProgress, Alert, Grid } from '@mui/material';
+import SearchBar from '../components/SearchBar';
+import MuiRecipeCard from '../components/MuiRecipeCard';
+import axios from 'axios';
+
+// USE EDAMAM KEYS
+const APP_ID = import.meta.env.VITE_EDAMAM_APP_ID;
+const APP_KEY = import.meta.env.VITE_EDAMAM_APP_KEY;
+
+const Home = () => {
+  const [query, setQuery] = useState('');
+  const [recipes, setRecipes] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleSearch = async () => {
+    if (!query) return;
+    setLoading(true);
+    setError(null);
+    setRecipes([]);
+
+    try {
+      // Call Edamam API
+      const response = await axios.get(`https://api.edamam.com/api/recipes/v2`, {
+        params: {
+          type: 'public',
+          q: query,
+          app_id: APP_ID,
+          app_key: APP_KEY,
+        }
+      });
+
+      // Transform Edamam data to match what our App expects
+      const formattedRecipes = response.data.hits.map(hit => {
+        // Edamam ID is hidden in a long URL (e.g., ...#recipe_b79327d...)
+        // We split the string to get just the ID part
+        const id = hit.recipe.uri.split('#recipe_')[1];
+        
+        return {
+          id: id, 
+          title: hit.recipe.label,
+          image: hit.recipe.image,
+          // Store extra data if needed later
+          calories: Math.round(hit.recipe.calories),
+          source: hit.recipe.source
+        };
+      });
+
+      setRecipes(formattedRecipes);
+
+    } catch (err) {
+      console.error('Error fetching recipes:', err);
+      setError('Failed to fetch recipes. Check your API limits or network.');
+    }
+
+    setLoading(false);
+  };
+
+  return (
+    <Container maxWidth="xl">
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
+          marginTop: '5rem',
+        }}
+      >
+        <Typography
+          variant="h2"
+          component="h1"
+          gutterBottom
+          sx={{
+            fontWeight: 700,
+            fontSize: 'clamp(2.5rem, 5vw, 4rem)',
+            background: 'linear-gradient(to right, #f7f7f7, #c06c84)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            marginBottom: '2rem',
+          }}
+        >
+          Find Your Next Meal
+        </Typography>
+
+        <SearchBar
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onSearch={handleSearch}
+        />
+
+        <Box mt={4} sx={{ width: '100%' }}>
+          {loading && <CircularProgress sx={{ color: '#c06c84' }} />}
+          {error && <Alert severity="error">{error}</Alert>}
+
+          <Grid container spacing={4} sx={{ px: { xs: 0, md: 4 } }}>
+            {recipes.map((recipe) => (
+              <MuiRecipeCard key={recipe.id} recipe={recipe} />
+            ))}
+          </Grid>
+        </Box>
+      </Box>
+    </Container>
+  );
+};
+
+export default Home;
+
+
+
+
+
+
+
+
+
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import axios from 'axios';
+import {
+  Container,
+  Box,
+  Typography,
+  CircularProgress,
+  Alert,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+  Button,
+  Chip,
+  Stack
+} from '@mui/material';
+import FoodBankIcon from '@mui/icons-material/FoodBank';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+
+// USE EDAMAM KEYS
+const APP_ID = import.meta.env.VITE_EDAMAM_APP_ID;
+const APP_KEY = import.meta.env.VITE_EDAMAM_APP_KEY;
+
+const RecipeDetails = () => {
+  const { id } = useParams();
+  const [recipe, setRecipe] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchRecipe = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Edamam uses the ID directly in the URL
+        const response = await axios.get(
+          `https://api.edamam.com/api/recipes/v2/${id}`,
+          {
+            params: {
+              type: 'public',
+              app_id: APP_ID,
+              app_key: APP_KEY,
+            },
+          }
+        );
+        setRecipe(response.data.recipe);
+      } catch (err) {
+        console.error('Error fetching recipe details:', err);
+        setError('Failed to fetch recipe details.');
+      }
+      setLoading(false);
+    };
+
+    fetchRecipe();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <Container sx={{ textAlign: 'center', mt: 10 }}>
+        <CircularProgress sx={{ color: '#c06c84' }} />
+      </Container>
+    );
+  }
+
+  if (error) {
+    return (
+      <Container sx={{ mt: 10 }}>
+        <Alert severity="error">{error}</Alert>
+      </Container>
+    );
+  }
+
+  if (!recipe) return null;
+
+  return (
+    <Container maxWidth="lg" sx={{ mt: 5, mb: 5, color: 'white' }}>
+      <Box
+        sx={{
+          background: 'rgba(255, 255, 255, 0.1)',
+          backdropFilter: 'blur(10px)',
+          borderRadius: 4,
+          padding: { xs: 3, md: 5 },
+        }}
+      >
+        {/* 1. Title */}
+        <Typography
+          variant="h4"
+          component="h1"
+          gutterBottom
+          sx={{
+            fontWeight: 700,
+            textAlign: 'center',
+            mb: 4,
+            fontSize: 'clamp(1.8rem, 4vw, 3rem)',
+          }}
+        >
+          {recipe.label}
+        </Typography>
+
+        {/* 2. Image */}
+        <Box
+          component="img"
+          src={recipe.image}
+          alt={recipe.label}
+          sx={{
+            display: 'block',
+            margin: '0 auto',
+            width: '100%',
+            maxWidth: '450px',
+            height: 'auto',
+            borderRadius: 3,
+            boxShadow: '0 8px 25px rgba(0,0,0,0.3)',
+            mb: 2,
+          }}
+        />
+
+        {/* 3. Info (Calories & Cuisine) */}
+        <Typography
+          variant="body1"
+          sx={{
+            color: 'rgba(255, 255, 255, 0.8)',
+            textAlign: 'center',
+            fontWeight: 500,
+            fontSize: '1.1rem',
+            mb: 2,
+          }}
+        >
+          {Math.round(recipe.calories)} Calories • {recipe.cuisineType?.join(', ')}
+        </Typography>
+
+        {/* 4. Health Labels (Chips) */}
+        <Stack direction="row" flexWrap="wrap" justifyContent="center" gap={1} sx={{ mb: 4 }}>
+          {recipe.dietLabels.map((label) => (
+             <Chip key={label} label={label} sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white' }} />
+          ))}
+        </Stack>
+
+        {/* 5. Ingredients */}
+        <Typography
+          variant="h4"
+          component="h2"
+          sx={{ mb: 2, fontWeight: 500 }}
+        >
+          Ingredients
+        </Typography>
+        <List dense>
+          {recipe.ingredientLines.map((line, index) => (
+            <ListItem key={index} sx={{ paddingLeft: 0 }}>
+              <ListItemIcon>
+                <FoodBankIcon sx={{ color: '#c06c84' }} />
+              </ListItemIcon>
+              <ListItemText primary={line} sx={{ lineHeight: 1.5, fontSize: '1.1rem' }} />
+            </ListItem>
+          ))}
+        </List>
+
+        {/* 6. Link to Instructions */}
+        <Box sx={{ mt: 4, textAlign: 'center' }}>
+          <Typography variant="body1" sx={{ mb: 2, opacity: 0.8 }}>
+            For detailed cooking steps, visit <strong>{recipe.source}</strong>:
+          </Typography>
+          <Button
+            variant="contained"
+            href={recipe.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            startIcon={<OpenInNewIcon />}
+            sx={{
+              background: 'linear-gradient(to right, #6c5b7b, #c06c84)',
+              padding: '10px 25px',
+              fontSize: '1rem',
+              fontWeight: 'bold'
+            }}
+          >
+            View Full Instructions
+          </Button>
+        </Box>
+      </Box>
+    </Container>
+  );
+};
+
+export default RecipeDetails;
